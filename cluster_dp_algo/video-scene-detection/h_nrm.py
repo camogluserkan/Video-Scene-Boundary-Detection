@@ -1,9 +1,10 @@
 """Contains methods which help to split shots into scenes using the H_nrm cost function."""
 
 from typing import Set
-
+import gc
 import numpy as np
 from memorize import memorize
+from tqdm import tqdm
 
 
 def distance_sum(distance_matrix: np.ndarray, j1: int, j2: int) -> float:
@@ -53,48 +54,96 @@ def get_optimal_sequence_nrm(distance_matrix: np.ndarray, scenes_count: int) -> 
     :param scenes_count: number of resulting scenes
     :return: indexes of the last shot of each scene
     """
-    D = distance_matrix
+    # Use float32 to save memory
+    D = distance_matrix.astype(np.float32)
     K = scenes_count
     N = D.shape[0]
+    
+    # Pre-allocate dictionaries? No, sparse. But we can monitor their size.
     C, J, P = {}, {}, {}
 
+    print(f"[OSG] Initialization (k=1, N={N})...")
     k = 1
-    for n in range(1, N + 1):
+    # Add progress bar
+    for n in tqdm(range(1, N + 1), desc="Init k=1"):
         _area = (N - n + 1) ** 2
         for p in get_embedded_areas_sums(n - 1, K - k):
             _dist = distance_sum(D, n, N)
-            J[(n, k, p)] = N
-            P[(n, k, p)] = _area
-            C[(n, k, p)] = _dist / (p + _area)
+            key = (n, k, p)
+            J[key] = N
+            P[key] = _area
+            C[key] = _dist / (p + _area)
 
+    print(f"[OSG] Main Loop (K={K})...")
     for k in range(2, K + 1):
-        for n in range(1, N):
+        print(f"[OSG] Processing k={k}/{K}...")
+        # Force garbage collection
+        gc.collect()
+        
+        for n in tqdm(range(1, N), desc=f"  k={k}"):
             if (N - n + 1) < k:
                 continue
 
-            for p in get_embedded_areas_sums(n - 1, K - k):
+            # This inner loop over 'p' can be huge.
+            # We can't easily progress bar it because it's a set generator
+            possible_ps = get_embedded_areas_sums(n - 1, K - k)
+            
+            for p in possible_ps:
                 min_C = np.inf
                 min_i = np.iinfo(np.int32).max
-                for i in range(n, N):
-                    if (N - i) < k - 1:
-                        continue
+                
+                # Optimized inner loop range
+                # Only iterate valid 'i' values
+                start_i = n
+                end_i = N - (k - 1) + 1 # Ensure enough shots left for k-1 scenes
+                
+                if start_i >= end_i: 
+                     continue
 
+                for i in range(start_i, end_i):
                     cur_area = (i - n + 1) ** 2
-                    next_area = P.get((i + 1, k - 1, p + cur_area), 0)
-                    G = distance_sum(D, n, i) / (p + cur_area + next_area)
+                    
+                    # Check if next state exists before calculation to save time
+                    next_key = (i + 1, k - 1, p + cur_area)
+                    if next_key not in P:
+                        continue
+                        
+                    next_area = P[next_key]
+                    
+                    # distance_sum is fast but repeated calls add up.
+                    # optimize: slicing is fast in numpy
+                    d_sum = np.sum(D[(n-1):i, (n-1):i])
+                    
+                    G = d_sum / (p + cur_area + next_area)
                     c = G + C.get((i + 1, k - 1, p + cur_area), 0)
 
                     if c < min_C:
                         min_C = c
                         min_i = i
 
-                C[(n, k, p)] = min_C
-                J[(n, k, p)] = min_i
-                P[(n, k, p)] = (min_i - n + 1) ** 2 + P.get((min_i + 1, k - 1, p + (min_i - n + 1) ** 2), 0)
+                key = (n, k, p)
+                C[key] = min_C
+                J[key] = min_i
+                
+                # Recursively calculate P for the current state based on optimal i
+                if min_i != np.iinfo(np.int32).max:
+                     next_p_key = (min_i + 1, k - 1, p + (min_i - n + 1) ** 2)
+                     P[key] = (min_i - n + 1) ** 2 + P.get(next_p_key, 0)
+                else:
+                     P[key] = 0 # Should not happen ideally if logic is correct
 
+    print("[OSG] Backtracking...")
     t = [0]
     P_tot = 0
     for i in range(1, K + 1):
-        t.append(J[(t[-1] + 1, K - i + 1, P_tot)])
+        # Safety check for backtracking
+        key = (t[-1] + 1, K - i + 1, P_tot)
+        if key not in J:
+            print(f"Warning: Backtracking key {key} not found! Breaking.")
+            break
+            
+        t.append(J[key])
         P_tot += (t[-1] - t[-2]) ** 2
+        
     return np.array(t[1:]) - 1
+
