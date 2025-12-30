@@ -37,17 +37,33 @@ wheels/
 .DS_Store
 Thumbs.db
 
-# Project specific
-data/results/*/
-!data/results/.gitkeep
+# Project specific (keep raw data/annotations, ignore outputs & caches)
+data/results/**
+data/temp_keyframes/**
+data/training_features/**
+data/models/**
+!data/.gitkeep
+!data/bbc_data/**
+!data/videos/**
+
+# Media inputs (keep only .gitkeep markers)
 *.mp4
 *.avi
 *.mov
 !data/videos/.gitkeep
 
-# Models (eğer ileride kullanırsanız)
+# Models / checkpoints (do not delete local files, just ignore in git)
 *.h5
 *.pkl
 *.pth
+*.pt
 *.ckpt
+
+# Misc caches
+*.log
+*.tmp
+*.npy
+*.npz
+*.ipynb
+
 

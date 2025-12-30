@@ -68,7 +68,7 @@ def run_pipeline(video_path: str, output_dir: str):
 
 if __name__ == "__main__":
     # Default to sample video
-    default_video = "data/videos/sample_video_v3.mp4"
+    default_video = "data/videos/sample_video.mp4"
     
     if not os.path.exists(default_video):
         print(f"Sample video not found at {default_video}. Please provide a video path.")

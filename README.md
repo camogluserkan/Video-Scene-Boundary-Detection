@@ -92,6 +92,17 @@ scene_detector = SceneDetector()
 scenes = scene_detector.detect_scenes(video_path, shot_boundaries, output_dir)
 ```
 
+### 4. Learnable OSG (BBC)
+Train on the first 10 BBC videos, then run on the 11th:
+```bash
+python train_learnable_osg.py --epochs 15
+python run_learnable_osg_test.py
+```
+You can also include the learnable model in the benchmark table:
+```bash
+python benchmark_bbc.py
+```
+
 ## 📊 Method Details
 
 | Component | Method | Description | Status |
@@ -99,6 +110,7 @@ scenes = scene_detector.detect_scenes(video_path, shot_boundaries, output_dir)
 | **Shot Detection** | **TransNet V2** | Deep Learning (CNN). Detects hard cuts & gradual transitions. | ✅ Ready |
 | **Feature Extraction** | **OpenAI CLIP** | Vision Transformer (ViT). Extracts semantic meaning from images. | ✅ Ready |
 | **Scene Clustering** | **OSG (H_nrm)** | Optimal Sequential Grouping using Dynamic Programming. Preserves temporal order. | ✅ Ready |
+| **Scene Clustering** | **Learnable OSG** | Learned distance metric + OSG decoding (trained on BBC data). | ✅ New |
 
 ## 📚 References
 -   **TransNet V2**: [Repo](https://github.com/soCzech/TransNetV2)
