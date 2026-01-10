@@ -1,16 +1,10 @@
 """
-BBC Dataset Benchmark - Multi-Algorithm Comparison
+BBC Dataset Benchmark - Scene Detection Comparison
 
 Evaluates scene detection algorithms on BBC Planet Earth dataset:
-
-Raw Features (Inception-v3 + Cosine Distance):
-  1. OSG_DP - Classic dynamic programming
-  2. Spectral - Graph-based clustering
-
-Learned Features (Trained Embedding Network):
-  3. Learnable_OSG - Original learnable model
-  4. Learnable_OSG_DP - DP algorithm with learned embeddings
-  5. Learnable_Spectral - Spectral clustering with learned embeddings
+  1. OSG_DP - Dynamic programming with raw Inception-v3 features
+  2. Spectral - Spectral clustering with temporal constraints
+  3. Learnable_OSG - Trained embedding network + OSG algorithm
 
 Also evaluates TransNet shot detection accuracy.
 """
@@ -233,24 +227,6 @@ def evaluate_video(video_name, scene_detector, shot_detector, feature_extractor)
     results['Learnable_OSG'] = calculate_f1(pred_frames, gt_boundaries_frames, TOLERANCE_FRAMES)
     print(f"    Learnable_OSG:      F1 = {results['Learnable_OSG']:.4f}")
 
-    # Learnable_OSG_DP (DP algorithm with learned distance matrix)
-    try:
-        boundaries = scene_detector.osg_algo.get_optimal_sequence_add(learned_dist_matrix, K)
-        pred_frames = boundaries_to_frames(boundaries[:-1], detected_shots_data)
-        results['Learnable_OSG_DP'] = calculate_f1(pred_frames, gt_boundaries_frames, TOLERANCE_FRAMES)
-    except Exception as e:
-        results['Learnable_OSG_DP'] = 0.0
-    print(f"    Learnable_OSG_DP:   F1 = {results['Learnable_OSG_DP']:.4f}")
-
-    # Learnable_Spectral (Spectral with learned distance matrix)
-    try:
-        boundaries = scene_detector.osg_algo.spectral_clustering_temporal(learned_dist_matrix, K)
-        pred_frames = boundaries_to_frames(boundaries[:-1], detected_shots_data)
-        results['Learnable_Spectral'] = calculate_f1(pred_frames, gt_boundaries_frames, TOLERANCE_FRAMES)
-    except Exception as e:
-        results['Learnable_Spectral'] = 0.0
-    print(f"    Learnable_Spectral: F1 = {results['Learnable_Spectral']:.4f}")
-
     # Add shot detection F1
     results['Shot_Detection'] = shot_f1
 
@@ -299,9 +275,7 @@ def main():
         'Shot_Detection': [],
         'OSG_DP': [],
         'Spectral': [],
-        'Learnable_OSG': [],
-        'Learnable_OSG_DP': [],
-        'Learnable_Spectral': []
+        'Learnable_OSG': []
     }
 
     for video_path in video_files:
@@ -336,10 +310,9 @@ def main():
             print(f"{algo:<20} {np.mean(scores):>12.4f} {np.min(scores):>8.4f} {np.max(scores):>8.4f}")
     
     print("\n--- Learned Features ---")
-    for algo in ['Learnable_OSG', 'Learnable_OSG_DP', 'Learnable_Spectral']:
-        scores = all_results[algo]
-        if scores:
-            print(f"{algo:<20} {np.mean(scores):>12.4f} {np.min(scores):>8.4f} {np.max(scores):>8.4f}")
+    scores = all_results['Learnable_OSG']
+    if scores:
+        print(f"{'Learnable_OSG':<20} {np.mean(scores):>12.4f} {np.min(scores):>8.4f} {np.max(scores):>8.4f}")
 
     print("=" * 70)
     
