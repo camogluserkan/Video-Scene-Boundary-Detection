@@ -3,107 +3,104 @@
 **Student:** Serkan Efe Camoğlu  
 **Course:** CSE495 - Graduation Project
 
-## 📌 Project Description
-This project implements a system for detecting scene boundaries in videos. It is designed as a two-phase pipeline:
-1.  **Shot Boundary Detection** (Completed) - Detects individual camera shots.
-2.  **Scene Detection** (Implemented) - Groups shots into semantic scenes using deep learning features and optimal sequential grouping.
+## Project Overview
 
-## ✅ Completed Features
+This project implements a video scene detection system using deep learning. The system follows a two-phase pipeline:
 
-### Phase 1: Shot Detection
--   ✅ **TransNet V2** integration (Deep Learning based, >95% accuracy).
--   ✅ Alternative methods: Histogram-based, Frame Difference, Adaptive Threshold.
--   ✅ **FFmpeg integration** for efficient video processing.
--   ✅ **Visualization**: Shot boundary plots, keyframe extraction, shot summary images.
+1. **Shot Detection** - Identifies individual camera shots using TransNet V2
+2. **Scene Detection** - Groups semantically similar shots using Learnable Optimal Sequential Grouping (OSG)
 
-### Phase 2: Scene Detection
--   ✅ **Semantic Feature Extraction**: Uses **OpenAI CLIP (ViT-B/32)** to extract semantic features from shot keyframes.
--   ✅ **Optimal Sequential Grouping (OSG)**: Uses the **H_nrm** algorithm (dynamic programming) to group shots into scenes based on visual coherence.
--   ✅ **Automatic Scene Count Estimation**: Uses Singular Value Decomposition (SVD) on the similarity matrix to estimate the optimal number of scenes (K).
--   ✅ **Output**: JSON reports detailing scene start/end times and representative keyframes.
+## Features
 
-## 📂 Project Structure & File Descriptions
+- TransNet V2 for accurate shot boundary detection (>95% accuracy)
+- Inception-v3 features for visual representation
+- Learnable OSG model for scene segmentation
+- Automatic scene count estimation using geometric elbow method
+- BBC Planet Earth dataset benchmark support
 
-This section provides a detailed overview of the files in the repository.
+## Project Structure
 
-### Source Code (`src/`)
-*   **`src/shot_detection.py`**: Main entry point for shot detection. Orchestrates the process and handles saving results.
-*   **`src/scene_detection.py`**: Main entry point for scene detection. Integrates CLIP features and the OSG algorithm to group shots.
-*   **`src/feature_extraction.py`**: Handles loading the OpenAI CLIP model and extracting semantic embeddings from images.
-*   **`src/transnet_detector.py`**: Wrapper for the TransNet V2 model.
-*   **`src/utils/video_utils.py`**: Low-level video processing functions (frame reading, histogram calculation).
-*   **`src/utils/visualization.py`**: Functions for generating visual outputs (plots, grids).
+```
+├── benchmark_bbc.py          # BBC dataset benchmark script
+├── osg_model_checkpoint.pth  # Trained OSG model weights
+├── requirements.txt          # Python dependencies
+├── src/
+│   ├── feature_extraction.py # Inception-v3 feature extractor
+│   ├── scene_detection.py    # Scene detection module
+│   ├── shot_detection.py     # Shot detection module
+│   ├── transnet_detector.py  # TransNet V2 wrapper
+│   ├── models/
+│   │   └── osg_model.py      # OSG neural network
+│   └── utils/
+│       ├── osg_algorithm.py  # OSG dynamic programming
+│       ├── video_utils.py    # Video processing utilities
+│       └── visualization.py  # Plotting functions
+├── LearnableOSG/             # Training code and data
+│   └── h5_visual/            # OVSD training features
+└── data/
+    ├── bbc_data/             # BBC benchmark dataset
+    └── videos/               # Sample videos
+```
 
-### Scripts & Tools
-*   **`test_scene_detection.py`**: Automated test script for the full pipeline (Shot Detection -> Scene Detection).
-*   **`test_shot_detection.py`**: Test script for the shot detection phase.
-*   **`example_usage.py`**: Code examples for using the `ShotDetector` class.
-*   **`install_transnet.py`**: Helper to install TransNet V2 from GitHub.
+## Installation
 
-### Data & Configuration
-*   **`data/videos/`**: Input video files.
-*   **`data/results/`**: Output results (plots, JSON reports, keyframes).
-*   **`requirements.txt`**: Python dependencies.
-*   **`cluster_dp_algo/`**: Submodule containing the Optimal Sequential Grouping (OSG) algorithm implementation.
+### Requirements
+- Python 3.8+
+- CUDA-capable GPU (recommended)
+- FFmpeg
 
-## 🚀 Installation
-
-### Prerequisites
--   Python 3.8+
--   Git
--   FFmpeg (Required)
-
-### Step 1: Install Dependencies
+### Setup
 ```bash
 pip install -r requirements.txt
+pip install transnetv2
 ```
 
-### Step 2: Install TransNet V2
-TransNet V2 requires a manual install from GitHub (model size ~100MB).
-```bash
-python install_transnet.py
-```
+## Usage
 
-### Step 3: Install FFmpeg
-Windows (via Chocolatey):
-```powershell
-choco install ffmpeg
-```
-
-## 🛠 Usage
-
-### 1. Full Pipeline Test (Recommended)
-Runs both Shot Detection and Scene Detection on a sample video.
-```bash
-python test_scene_detection.py
-```
-
-### 2. Shot Detection Only
-```bash
-python src/shot_detection.py --input data/videos/sample_video.mp4 --method transnet
-```
-
-### 3. Scene Detection (Programmatic)
+### Scene Detection on a Video
 ```python
+from src.shot_detection import ShotDetector
 from src.scene_detection import SceneDetector
 
-# Assuming shot_boundaries are already detected
+# Detect shots
+shot_detector = ShotDetector(method='transnet')
+shot_detector.detect("video.mp4")
+shot_detector.save_results("output/", "video.mp4")
+
+# Detect scenes
 scene_detector = SceneDetector()
-scenes = scene_detector.detect_scenes(video_path, shot_boundaries, output_dir)
+shots_data = shot_detector._calculate_shot_durations()
+scenes = scene_detector.detect_scenes(
+    "video",
+    shots_data,
+    "output/video_keyframes",
+    "output/"
+)
 ```
 
-## 📊 Method Details
+### Run BBC Benchmark
+```bash
+python benchmark_bbc.py
+```
 
-| Component | Method | Description | Status |
-|-----------|--------|-------------|--------|
-| **Shot Detection** | **TransNet V2** | Deep Learning (CNN). Detects hard cuts & gradual transitions. | ✅ Ready |
-| **Feature Extraction** | **OpenAI CLIP** | Vision Transformer (ViT). Extracts semantic meaning from images. | ✅ Ready |
-| **Scene Clustering** | **OSG (H_nrm)** | Optimal Sequential Grouping using Dynamic Programming. Preserves temporal order. | ✅ Ready |
+### Command Line Shot Detection
+```bash
+python -m src.shot_detection --input video.mp4 --output results/ --method transnet
+```
 
-## 📚 References
--   **TransNet V2**: [Repo](https://github.com/soCzech/TransNetV2)
--   **CLIP**: [OpenAI](https://github.com/openai/CLIP)
--   **OSG / Cluster DP Algo**: [Repo](https://github.com/pyscenedetect/cluster-dp-algo)
+## Methods
+
+| Component | Method | Description |
+|-----------|--------|-------------|
+| Shot Detection | TransNet V2 | Deep learning (3D CNN) for shot boundaries |
+| Feature Extraction | Inception-v3 | 2048-dim visual features |
+| Scene Grouping | Learnable OSG | Trained embedding + dynamic programming |
+| K Estimation | Geometric Elbow | SVD-based scene count estimation |
+
+## References
+
+- [TransNet V2](https://github.com/soCzech/TransNetV2) - Shot boundary detection
+- [Learnable OSG](https://github.com/kaanakan/LearnableOSG) - Scene segmentation
 
 ---
-**Last Updated:** December 1, 2025
+**Last Updated:** January 2026

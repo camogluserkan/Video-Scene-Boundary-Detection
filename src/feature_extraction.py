@@ -1,123 +1,104 @@
 """
-Feature Extraction Module using OpenAI CLIP.
+Feature Extraction Module
 
-This module handles the extraction of semantic features from video keyframes
-using the pre-trained CLIP (Contrastive Language-Image Pre-training) model.
-These features are essential for the subsequent scene detection phase.
+Extracts visual features from video keyframes using Inception-v3.
+These features are used by the scene detection model to compute shot similarities.
 """
 
 import os
 import torch
 import numpy as np
 from PIL import Image
-from typing import List, Union, Optional
+from typing import List, Optional
 from tqdm import tqdm
-from transformers import CLIPProcessor, CLIPModel
+from torchvision import transforms
+from torchvision.models import inception_v3, Inception_V3_Weights
+
 
 class FeatureExtractor:
     """
-    Extracts semantic feature vectors from images using OpenAI CLIP.
+    Extracts 2048-dimensional feature vectors from images using Inception-v3.
     """
-    
-    def __init__(self, model_name: str = "openai/clip-vit-base-patch32", device: Optional[str] = None):
-        """
-        Initialize the CLIP model and processor.
 
+    def __init__(self, device: Optional[str] = None):
+        """
+        Initializes the Inception-v3 model for feature extraction.
+        
         Args:
-            model_name: The HuggingFace model identifier for CLIP.
-            device: 'cuda' or 'cpu'. If None, automatically detects availability.
+            device: 'cuda' or 'cpu'. Auto-detects if None.
         """
         self.device = device if device else ('cuda' if torch.cuda.is_available() else 'cpu')
-        print(f"Initializing CLIP model ({model_name}) on {self.device}...")
-        
+        print(f"Initializing Inception-v3 model on {self.device}...")
+
         try:
-            self.model = CLIPModel.from_pretrained(model_name).to(self.device)
-            self.processor = CLIPProcessor.from_pretrained(model_name)
+            weights = Inception_V3_Weights.DEFAULT
+            self.model = inception_v3(weights=weights)
+            self.model.fc = torch.nn.Identity()  # Remove classifier, keep features
+            self.model.to(self.device)
+            self.model.eval()
+            self.preprocess = weights.transforms()
+
         except Exception as e:
-            raise RuntimeError(f"Failed to load CLIP model: {str(e)}")
-            
-        self.model.eval()
-        print("✓ CLIP model loaded successfully.")
+            raise RuntimeError(f"Failed to load Inception-v3: {e}")
+
+        print("Inception-v3 model loaded successfully.")
 
     def extract_features(self, image_paths: List[str], batch_size: int = 32) -> np.ndarray:
         """
-        Extract normalized feature vectors for a list of images.
-
+        Extracts features from a list of images.
+        
         Args:
-            image_paths: List of file paths to the images.
-            batch_size: Number of images to process at once.
-
+            image_paths: List of paths to image files
+            batch_size: Number of images to process at once
+            
         Returns:
-            np.ndarray: A matrix of shape (N, D) where N is the number of images
-                        and D is the feature dimension (e.g., 512).
-                        Vectors are L2 normalized.
+            Feature matrix of shape (N, 2048)
         """
         features_list = []
-        
-        # Filter out invalid paths
         valid_paths = [p for p in image_paths if os.path.exists(p)]
-        if len(valid_paths) != len(image_paths):
-            print(f"Warning: {len(image_paths) - len(valid_paths)} image paths were invalid and skipped.")
-        
-        if not valid_paths:
-            return np.empty((0, 512))
 
-        # Process in batches
+        if len(valid_paths) != len(image_paths):
+            print(f"Warning: {len(image_paths) - len(valid_paths)} invalid paths skipped")
+
+        if not valid_paths:
+            return np.empty((0, 2048))
+
         for i in tqdm(range(0, len(valid_paths), batch_size), desc="Extracting features"):
-            batch_paths = valid_paths[i : i + batch_size]
-            
+            batch_paths = valid_paths[i:i + batch_size]
+
             try:
-                # Load images
                 images = []
                 for p in batch_paths:
                     try:
-                        images.append(Image.open(p).convert("RGB"))
+                        img = Image.open(p).convert("RGB")
+                        images.append(self.preprocess(img))
                     except Exception as e:
-                        print(f"Error reading image {p}: {e}")
-                
+                        print(f"Error reading {p}: {e}")
+
                 if not images:
                     continue
 
-                # Preprocess and move to device
-                inputs = self.processor(images=images, return_tensors="pt", padding=True)
-                inputs = {k: v.to(self.device) for k, v in inputs.items()}
+                inputs = torch.stack(images).to(self.device)
 
-                # Inference
                 with torch.no_grad():
-                    # Get image features
-                    image_features = self.model.get_image_features(**inputs)
-                
-                # Normalize features (L2 norm)
-                # CLIP features are not strictly normalized by default in some implementations,
-                # but for cosine similarity, we want unit vectors.
-                image_features = image_features / image_features.norm(p=2, dim=-1, keepdim=True)
-                
-                # Move to CPU and convert to numpy
+                    image_features = self.model(inputs)
+
+                # Raw features without normalization (matches training data)
                 features_list.append(image_features.cpu().numpy())
-                
+
             except Exception as e:
-                print(f"Error processing batch starting at index {i}: {e}")
+                print(f"Error processing batch at index {i}: {e}")
 
         if features_list:
             return np.concatenate(features_list, axis=0)
-        else:
-            return np.empty((0, 512))
+        return np.empty((0, 2048))
 
     def save_features(self, features: np.ndarray, output_path: str):
-        """
-        Save the extracted features to a .npy file.
-
-        Args:
-            features: The numpy array of features.
-            output_path: The file path to save to.
-        """
+        """Saves extracted features to a .npy file."""
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
         np.save(output_path, features)
         print(f"Features saved to {output_path}")
 
     def load_features(self, input_path: str) -> np.ndarray:
-        """
-        Load features from a .npy file.
-        """
+        """Loads features from a .npy file."""
         return np.load(input_path)
-
