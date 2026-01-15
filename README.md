@@ -41,7 +41,7 @@ Shot boundaries are detected using TransNet V2, a deep learning model based on 3
 
 - **Input:** Raw video file (MP4, AVI, MKV)
 - **Output:** List of frame indices marking shot boundaries
-- **Accuracy:** Approximately 95-96% F1-score on standard benchmarks
+- **Accuracy:** 95.58% average F1-score on BBC Planet Earth dataset (range: 88.53% - 99.01%)
 
 ### Phase 2: Scene Detection
 
@@ -207,27 +207,27 @@ F1-Score is computed using a tolerance-based matching approach:
 
 ### Results Summary
 
-| Algorithm | Feature Type | Average F1-Score | Description |
-|-----------|--------------|------------------|-------------|
-| Shot Detection (TransNet) | - | 0.9450 | Baseline shot boundary detection |
-| OSG-DP | Raw (Inception-v3) | 0.1650 | Dynamic programming on raw features |
-| Spectral Clustering | Raw (Inception-v3) | 0.1820 | Graph-based clustering with temporal constraints |
-| Learnable OSG | Learned Embedding | 0.1580 | Trained neural network embedding |
+| Algorithm | Feature Type | Average F1-Score | Min F1-Score | Max F1-Score | Description |
+|-----------|--------------|------------------|--------------|--------------|-------------|
+| Shot Detection (TransNet) | - | 0.9558 | 0.8853 | 0.9901 | Baseline shot boundary detection |
+| OSG-DP | Raw (Inception-v3) | 0.2900 | 0.1931 | 0.4204 | Dynamic programming on raw features |
+| Spectral Clustering | Raw (Inception-v3) | 0.2646 | 0.1948 | 0.3588 | Graph-based clustering with temporal constraints |
+| Learnable OSG | Learned Embedding | 0.2623 | 0.1722 | 0.3636 | Trained neural network embedding |
 
 ### Analysis
 
 The benchmark results reveal several important observations:
 
-1. **Shot Detection Accuracy:** TransNet V2 achieves high accuracy (94.5%) in detecting shot boundaries, providing a reliable foundation for scene detection.
+1. **Shot Detection Accuracy:** TransNet V2 achieves high accuracy (95.58% average F1-score) in detecting shot boundaries, providing a reliable foundation for scene detection.
 
 2. **Scene Detection Challenge:** All scene detection algorithms achieve relatively low F1-scores on the BBC dataset. This is attributed to:
    - Domain gap between training data (OVSD films) and test data (BBC documentaries)
    - Subjectivity in scene boundary definitions
    - Complex visual transitions in documentary content
 
-3. **Algorithm Comparison:** Spectral Clustering shows slightly better performance than OSG-DP and Learnable OSG on this dataset, likely due to its incorporation of temporal constraints.
+3. **Algorithm Comparison:** OSG-DP achieves the highest average F1-score (0.2900) among the scene detection algorithms, followed by Spectral Clustering (0.2646) and Learnable OSG (0.2623). The performance gap between algorithms is relatively small, suggesting that the choice of algorithm has less impact than the domain gap challenge.
 
-4. **Feature Type Impact:** The learned embedding from Learnable OSG, while trained specifically for scene detection, does not provide significant improvement over raw features on the BBC dataset, suggesting potential overfitting to the training domain.
+4. **Feature Type Impact:** The learned embedding from Learnable OSG, while trained specifically for scene detection, performs similarly to raw features on the BBC dataset (0.2623 vs 0.2900 for OSG-DP and 0.2646 for Spectral). This suggests that the domain gap between the training data (OVSD films) and test data (BBC documentaries) limits the generalization of learned features.
 
 ---
 
